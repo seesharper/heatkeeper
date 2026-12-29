@@ -25,7 +25,7 @@ public class ScheduleSunriseAndSunsetEvents(IQueryExecutor queryExecutor, TimePr
                     logger.LogInformation("Scheduling sunrise event for location {LocationId} at {SunriseTime}", location.Id, sunEvents.SunriseUtc);
                     builder
                         .WithName($"Sunrise_Location_{location.Id}_{command.Date:yyyyMMdd}")
-                        .WithSchedule(new RunOnceSchedule(sunEvents.SunriseUtc))
+                        .WithRunOnceSchedule(sunEvents.SunriseUtc)
                         .WithScheduledTask((IEventBus eventBus) => eventBus.PublishAsync(new SunriseEvent(location.Id)));
                 });
                 janitor.Schedule(builder =>
@@ -33,7 +33,7 @@ public class ScheduleSunriseAndSunsetEvents(IQueryExecutor queryExecutor, TimePr
                     logger.LogInformation("Scheduling sunrise event (second try) for location {LocationId} at {SunriseTime}", location.Id, sunEvents.SunriseUtc.AddMinutes(10));
                     builder
                     .WithName($"Sunrise_Location_{location.Id}_second_try_{command.Date:yyyyMMdd}")
-                    .WithSchedule(new RunOnceSchedule(sunEvents.SunriseUtc.AddMinutes(10)))
+                    .WithRunOnceSchedule(sunEvents.SunriseUtc.AddMinutes(10))
                     .WithScheduledTask((IEventBus eventBus) => eventBus.PublishAsync(new SunriseEvent(location.Id)));
                 });
             }
@@ -46,7 +46,7 @@ public class ScheduleSunriseAndSunsetEvents(IQueryExecutor queryExecutor, TimePr
                     logger.LogInformation("Scheduling sunset event for location {LocationId} at {SunsetTime}", location.Id, sunEvents.SunsetUtc);
                     builder
                         .WithName($"Sunset_Location_{location.Id}_{command.Date:yyyyMMdd}")
-                        .WithSchedule(new RunOnceSchedule(sunEvents.SunsetUtc))
+                        .WithRunOnceSchedule(sunEvents.SunsetUtc)
                         .WithScheduledTask((IEventBus eventBus) => eventBus.PublishAsync(new SunsetEvent(location.Id)));
                 });
                 janitor.Schedule(builder =>
@@ -54,7 +54,7 @@ public class ScheduleSunriseAndSunsetEvents(IQueryExecutor queryExecutor, TimePr
                     logger.LogInformation("Scheduling sunset event (second try) for location {LocationId} at {SunsetTime}", location.Id, sunEvents.SunsetUtc.AddMinutes(10));
                     builder
                     .WithName($"Sunset_Location_{location.Id}_second_try_{command.Date:yyyyMMdd}")
-                    .WithSchedule(new RunOnceSchedule(sunEvents.SunsetUtc.AddMinutes(10)))
+                    .WithRunOnceSchedule(sunEvents.SunsetUtc.AddMinutes(10))
                     .WithScheduledTask((IEventBus eventBus) => eventBus.PublishAsync(new SunsetEvent(location.Id)));
                 });
             }

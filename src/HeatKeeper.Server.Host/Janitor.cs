@@ -5,7 +5,6 @@ using HeatKeeper.Server.EnergyPrices.Api;
 using HeatKeeper.Server.Host.BackgroundTasks;
 using HeatKeeper.Server.Measurements;
 using HeatKeeper.Server.Programs;
-using HeatKeeper.Server.Schedules;
 using HeatKeeper.Server.ZoneTemperatures;
 using Janitor;
 
@@ -23,22 +22,22 @@ public static class JanitorServiceCollectionExtensions
                     .WithName("SetChannelStates")
                     .WithScheduledTask(async (ICommandExecutor commandExecutor, CancellationToken cancellationToken)
                         => await commandExecutor.ExecuteAsync(new SetChannelStatesCommand(), cancellationToken))
-                    .WithSchedule(new CronSchedule(configuration.GetChannelStateCronExpression())))
+                    .WithCronSchedule(configuration.GetChannelStateCronExpression()))
                 .Schedule(builder => builder
                     .WithName("DeleteExpiredMeasurements")
                     .WithScheduledTask(async (ICommandExecutor commandExecutor, CancellationToken cancellationToken)
                         => await commandExecutor.ExecuteAsync(new DeleteExpiredMeasurementsCommand(), cancellationToken))
-                    .WithSchedule(new CronSchedule(configuration.GetDeleteExpiredMeasurementsCronExpression())))
+                    .WithCronSchedule(configuration.GetDeleteExpiredMeasurementsCronExpression()))
                 .Schedule(builder => builder
                     .WithName("ImportEnergyPrices")
                     .WithScheduledTask(async (ICommandExecutor commandExecutor, TimeProvider timeProvider, CancellationToken cancellationToken)
                         => await commandExecutor.ExecuteAsync(new ImportEnergyPricesCommand(timeProvider.GetUtcNow().DateTime.AddDays(1)), cancellationToken))
-                    .WithSchedule(new CronSchedule(configuration.GetImportEnergyPricesCronExpression())))
+                    .WithCronSchedule(configuration.GetImportEnergyPricesCronExpression()))
                 .Schedule(builder => builder
                     .WithName("EnsureZoneTemperatures")
                     .WithScheduledTask(async (ICommandExecutor commandExecutor, CancellationToken cancellationToken)
                         => await commandExecutor.ExecuteAsync(new EnsureCurrentHourZoneTemperaturesCommand(), cancellationToken))
-                    .WithSchedule(new CronSchedule("1 * * * *")));
+                    .WithCronSchedule("1 * * * *"));
         });
 
         services.AddHostedService<JanitorHostedService>();

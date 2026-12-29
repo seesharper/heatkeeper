@@ -12,8 +12,6 @@ public class GetScheduledJobs(IJanitor janitor) : IQueryHandler<GetScheduledJobs
 {
     public Task<ScheduledJob[]> HandleAsync(GetScheduledJobsQuery query, CancellationToken cancellationToken = default)
     {
-        var test = janitor.First();
-        
         var jobs = janitor
             .Select(task => new ScheduledJob(task.Name, task.State.ToString(), task.NextOccurrence))
             .ToArray();

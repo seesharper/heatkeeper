@@ -1,4 +1,3 @@
-using HeatKeeper.Server.Schedules;
 using Janitor;
 
 namespace HeatKeeper.Server.SmartMeter;
@@ -14,7 +13,7 @@ public class ScheduleSmartMeterReadingsPublishing(IJanitor janitor) : ICommandHa
         {
             builder
                 .WithName("SmartMeterReadingsPublisher")
-                .WithSchedule(new CronSchedule("*/10 * * * * *"))
+                .WithCronSchedule("*/10 * * * * *")
                 .WithScheduledTask(async (ICommandExecutor commandExecutor, CancellationToken ct) =>
                 {
                     await commandExecutor.ExecuteAsync(new PublishSmartMeterReadingsCommand(), ct);

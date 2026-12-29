@@ -1,10 +1,8 @@
 using System.Linq;
-using System.Reflection;
 using System.Threading.Tasks;
 using CQRS.AspNet.Testing;
 using FluentAssertions;
 using HeatKeeper.Server.Programs;
-using HeatKeeper.Server.Schedules;
 using HeatKeeper.Server.Schedules.Api;
 using Janitor;
 using Microsoft.Extensions.DependencyInjection;
@@ -115,6 +113,36 @@ public class ProgramsTests : TestBase
             var errorMessage = $"The cron expression {TestData.InvalidCronExpression} is not valid for schedule {TestData.Schedules.TestScheduleUpdatedName}";
             details.Detail.Should().Be(errorMessage);
         });
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    public async Task ShouldRejectMissingCronExpression(string cronExpression)
+    {
+        var client = Factory.CreateClient();
+        var testLocation = await Factory.CreateTestLocation();
+
+        await client.UpdateSchedule(TestData.Schedules.UpdatedSchedule(testLocation.ScheduleId) with { CronExpression = cronExpression }, testLocation.Token, problem: details =>
+        {
+            details.ShouldHaveBadRequestStatus();
+            details.Detail.Should().Be($"The cron expression {cronExpression} is not valid for schedule {TestData.Schedules.TestScheduleUpdatedName}");
+        });
+    }
+
+    [Theory]
+    [InlineData("0 0 6 * * *")]
+    [InlineData("@daily")]
+    public async Task ShouldAcceptCronExpressionsSupportedByJanitor(string cronExpression)
+    {
+        var client = Factory.CreateClient();
+        var testLocation = await Factory.CreateTestLocation();
+
+        var scheduleId = await client.CreateSchedule(TestData.Schedules.TestSchedule(testLocation.NormalProgramId) with { CronExpression = cronExpression }, testLocation.Token);
+
+        var janitor = Factory.Services.GetService<IJanitor>();
+        var scheduledTask = janitor.Single(j => j.Name == $"Schedule_{scheduleId}");
+        scheduledTask.Schedule.Should().BeOfType<CronSchedule>().Which.Expression.Should().Be(cronExpression);
     }
 
 
@@ -250,10 +278,8 @@ public class ProgramsTests : TestBase
         var janitor = Factory.Services.GetService<IJanitor>();
         var scheduledTask = janitor.Single(j => j.Name == $"Schedule_{testLocation.ScheduleId}");
 
-        // TODO - Make this public in the ScheduledTask class (Janitor)
-        var cronSchedule = (CronSchedule)typeof(ScheduledTask).GetField("_schedule", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(scheduledTask);
-
-        cronSchedule.CronScheduleExpression.Should().Be(TestData.Schedules.TestScheduleUpdatedCronExpression);
+        var cronSchedule = scheduledTask.Schedule.Should().BeOfType<CronSchedule>().Subject;
+        cronSchedule.Expression.Should().Be(TestData.Schedules.TestScheduleUpdatedCronExpression);
     }
 
     [Fact]
@@ -264,7 +290,7 @@ public class ProgramsTests : TestBase
 
         await client.DeleteSchedule(testLocation.ScheduleId, testLocation.Token);
         var janitor = Factory.Services.GetService<IJanitor>();
-        janitor.Should().Contain(j => j.Name == $"Schedule_{testLocation.ScheduleId}" && j.State == TaskState.DeleteRequested);
+        janitor.Should().NotContain(j => j.Name == $"Schedule_{testLocation.ScheduleId}");
     }
 
 

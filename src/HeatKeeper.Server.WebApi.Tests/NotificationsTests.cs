@@ -142,6 +142,21 @@ public class NotificationsTests : TestBase
         });
     }
 
+    [Theory]
+    [InlineData("0 0 6 * * *")]
+    [InlineData("@daily")]
+    public async Task ShouldAcceptCronExpressionsSupportedByJanitor(string cronExpression)
+    {
+        var testLocation = await Factory.CreateTestLocation();
+        var client = testLocation.HttpClient;
+
+        var notificationId = await client.Post(DeadSensorNotification with { CronExpression = cronExpression });
+
+        var janitor = Factory.Services.GetRequiredService<IJanitor>();
+        var scheduledTask = janitor.Single(j => j.Name == $"ScheduledNotification_{notificationId}");
+        scheduledTask.Schedule.Should().BeOfType<CronSchedule>().Which.Expression.Should().Be(cronExpression);
+    }
+
     [Fact]
     public async Task ShouldGetNotificationsBeingSubscribedTo()
     {
