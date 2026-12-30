@@ -1,3 +1,4 @@
+using HeatKeeper.Server.Jobs;
 using Janitor;
 
 namespace HeatKeeper.Server.Notifications;
@@ -15,6 +16,7 @@ public class AddNotificationToJanitor(IJanitor janitor) : ICommandHandler<AddNot
         {
             builder
                 .WithName($"{Prefix}_{command.NotificationId}")
+                .WithCategory(JobCategories.Notifications)
                 .WithCronSchedule(command.CronExpression)
                 .WithScheduledTask(async (ICommandExecutor commandExecutor, CancellationToken ct) =>
                 {
