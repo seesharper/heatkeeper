@@ -120,6 +120,35 @@ public class NotificationsTests : TestBase
         notifications.Should().BeEmpty();
     }
 
+    [Fact]
+    public async Task ShouldRemoveNotificationFromJanitorWhenNotificationIsDeleted()
+    {
+        var testLocation = await Factory.CreateTestLocation();
+        var client = testLocation.HttpClient;
+        var notificationId = await client.Post(DeadSensorNotification);
+        var janitor = Factory.Services.GetRequiredService<IJanitor>();
+        janitor.Should().Contain(j => j.Name == $"ScheduledNotification_{notificationId}");
+
+        await client.Delete(new DeleteNotificationCommand(notificationId));
+
+        janitor.Should().NotContain(j => j.Name == $"ScheduledNotification_{notificationId}");
+    }
+
+    [Fact]
+    public async Task ShouldUpdateNotificationThatIsNoLongerInJanitor()
+    {
+        var testLocation = await Factory.CreateTestLocation();
+        var client = testLocation.HttpClient;
+        var notificationId = await client.Post(DeadSensorNotification);
+        var janitor = Factory.Services.GetRequiredService<IJanitor>();
+        await janitor.Delete($"ScheduledNotification_{notificationId}");
+
+        await client.Patch(UpdatedDeadSensorNotification with { Id = notificationId });
+
+        var scheduledTask = janitor.Single(j => j.Name == $"ScheduledNotification_{notificationId}");
+        scheduledTask.Schedule.Should().BeOfType<CronSchedule>().Which.Expression.Should().Be(UpdatedDeadSensorNotification.CronExpression);
+    }
+
     public static TheoryData<PostNotificationCommand, string> InvalidNotifications()
     {
         var data = new TheoryData<PostNotificationCommand, string>();

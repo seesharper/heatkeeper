@@ -3,6 +3,7 @@ using System.Data.Common;
 using LightInject;
 using Microsoft.Extensions.Configuration;
 using HeatKeeper.Abstractions.Configuration;
+using HeatKeeper.Abstractions.Transactions;
 using ResourceReader;
 using Microsoft.Data.Sqlite;
 
@@ -21,6 +22,8 @@ namespace HeatKeeper.Server.Database
             serviceRegistry
                 .RegisterScoped(CreateConnection)
                 .RegisterScoped<IDbConnection>(f => f.GetInstance<DbConnection>())
+                .RegisterScoped<TransactionCompletion>()
+                .RegisterScoped<ITransactionCompletion>(f => f.GetInstance<TransactionCompletion>())
                 .RegisterSingleton<IDatabaseMigrator, DatabaseMigrator>()
                 .RegisterSingleton(f => new ResourceBuilder().Build<ISqlProvider>());
         }

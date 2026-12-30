@@ -293,6 +293,46 @@ public class ProgramsTests : TestBase
         janitor.Should().NotContain(j => j.Name == $"Schedule_{testLocation.ScheduleId}");
     }
 
+    [Fact]
+    public async Task ShouldRemoveSchedulesFromJanitorWhenProgramIsDeleted()
+    {
+        var client = Factory.CreateClient();
+        var testLocation = await Factory.CreateTestLocation();
+
+        // The schedules are deleted by nested commands, inside the transaction of the program.
+        await client.DeleteProgram(testLocation.NormalProgramId, testLocation.Token);
+
+        var janitor = Factory.Services.GetService<IJanitor>();
+        janitor.Should().NotContain(j => j.Name == $"Schedule_{testLocation.ScheduleId}");
+    }
+
+    [Fact]
+    public async Task ShouldUpdateScheduleThatIsNoLongerInJanitor()
+    {
+        var client = Factory.CreateClient();
+        var testLocation = await Factory.CreateTestLocation();
+        var janitor = Factory.Services.GetService<IJanitor>();
+        await janitor.Delete($"Schedule_{testLocation.ScheduleId}");
+
+        await client.UpdateSchedule(TestData.Schedules.UpdatedSchedule(testLocation.ScheduleId), testLocation.Token);
+
+        var scheduledTask = janitor.Single(j => j.Name == $"Schedule_{testLocation.ScheduleId}");
+        scheduledTask.Schedule.Should().BeOfType<CronSchedule>().Which.Expression.Should().Be(TestData.Schedules.TestScheduleUpdatedCronExpression);
+    }
+
+    [Fact]
+    public async Task ShouldDeleteScheduleThatIsNoLongerInJanitor()
+    {
+        var client = Factory.CreateClient();
+        var testLocation = await Factory.CreateTestLocation();
+        var janitor = Factory.Services.GetService<IJanitor>();
+        await janitor.Delete($"Schedule_{testLocation.ScheduleId}");
+
+        await client.DeleteSchedule(testLocation.ScheduleId, testLocation.Token);
+
+        janitor.Should().NotContain(j => j.Name == $"Schedule_{testLocation.ScheduleId}");
+    }
+
 
     //     [Fact]
     //     public async Task ShouldAddAndUpdateJanitorWhenScheduleIsInsertedAndUpdated()
