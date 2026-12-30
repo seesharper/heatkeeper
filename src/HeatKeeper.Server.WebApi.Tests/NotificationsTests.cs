@@ -31,7 +31,7 @@ public static partial class TestData
             "Test Notification",
             "Test Notification Description",
             NotificationType.DeadSensors,
-            "0 0 * * * *",
+            InvalidCronExpression,
             12
         );
         public static PostNotificationCommand EmptyNameNotification => new(
