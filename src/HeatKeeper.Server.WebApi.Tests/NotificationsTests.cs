@@ -31,7 +31,7 @@ public static partial class TestData
             "Test Notification",
             "Test Notification Description",
             NotificationType.DeadSensors,
-            "0 0 * * * *",
+            InvalidCronExpression,
             12
         );
         public static PostNotificationCommand EmptyNameNotification => new(
@@ -120,6 +120,35 @@ public class NotificationsTests : TestBase
         notifications.Should().BeEmpty();
     }
 
+    [Fact]
+    public async Task ShouldRemoveNotificationFromJanitorWhenNotificationIsDeleted()
+    {
+        var testLocation = await Factory.CreateTestLocation();
+        var client = testLocation.HttpClient;
+        var notificationId = await client.Post(DeadSensorNotification);
+        var janitor = Factory.Services.GetRequiredService<IJanitor>();
+        janitor.Should().Contain(j => j.Name == $"ScheduledNotification_{notificationId}");
+
+        await client.Delete(new DeleteNotificationCommand(notificationId));
+
+        janitor.Should().NotContain(j => j.Name == $"ScheduledNotification_{notificationId}");
+    }
+
+    [Fact]
+    public async Task ShouldUpdateNotificationThatIsNoLongerInJanitor()
+    {
+        var testLocation = await Factory.CreateTestLocation();
+        var client = testLocation.HttpClient;
+        var notificationId = await client.Post(DeadSensorNotification);
+        var janitor = Factory.Services.GetRequiredService<IJanitor>();
+        await janitor.Delete($"ScheduledNotification_{notificationId}");
+
+        await client.Patch(UpdatedDeadSensorNotification with { Id = notificationId });
+
+        var scheduledTask = janitor.Single(j => j.Name == $"ScheduledNotification_{notificationId}");
+        scheduledTask.Schedule.Should().BeOfType<CronSchedule>().Which.Expression.Should().Be(UpdatedDeadSensorNotification.CronExpression);
+    }
+
     public static TheoryData<PostNotificationCommand, string> InvalidNotifications()
     {
         var data = new TheoryData<PostNotificationCommand, string>();
@@ -140,6 +169,21 @@ public class NotificationsTests : TestBase
             details.ShouldHaveBadRequestStatus();
             details.Detail.Should().Be(errorMessage);
         });
+    }
+
+    [Theory]
+    [InlineData("0 0 6 * * *")]
+    [InlineData("@daily")]
+    public async Task ShouldAcceptCronExpressionsSupportedByJanitor(string cronExpression)
+    {
+        var testLocation = await Factory.CreateTestLocation();
+        var client = testLocation.HttpClient;
+
+        var notificationId = await client.Post(DeadSensorNotification with { CronExpression = cronExpression });
+
+        var janitor = Factory.Services.GetRequiredService<IJanitor>();
+        var scheduledTask = janitor.Single(j => j.Name == $"ScheduledNotification_{notificationId}");
+        scheduledTask.Schedule.Should().BeOfType<CronSchedule>().Which.Expression.Should().Be(cronExpression);
     }
 
     [Fact]

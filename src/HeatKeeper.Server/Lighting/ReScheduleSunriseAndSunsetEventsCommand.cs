@@ -1,4 +1,4 @@
-using HeatKeeper.Server.Schedules;
+using HeatKeeper.Server.Jobs;
 using Janitor;
 using Org.BouncyCastle.Asn1.Cms;
 
@@ -22,8 +22,9 @@ public class ReScheduleSunriseAndSunsetEvents(IJanitor janitor) : ICommandHandle
         {
             builder
                 .WithName("Reschedule_Sunrise_Sunset_Events")
-                .WithSchedule(new CronSchedule(cronExpression))
-                .WithScheduledTask(async (ICommandExecutor commandExecutor, TimeProvider timeProvider) =>
+                .WithCategory(JobCategories.Lighting)
+                .WithCronSchedule(cronExpression)
+                .WithScheduledTask(async (ICommandExecutor commandExecutor, TimeProvider timeProvider, CancellationToken cancellationToken) =>
                 {
                     var todayUtc = timeProvider.GetUtcNow().Date;
                     var tomorrowUtc = DateOnly.FromDateTime(todayUtc.AddDays(1));

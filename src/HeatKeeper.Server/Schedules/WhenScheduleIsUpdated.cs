@@ -7,7 +7,7 @@ public class WhenScheduleIsUpdated(ICommandExecutor commandExecutor, ICommandHan
     public async Task HandleAsync(UpdateScheduleCommand command, CancellationToken cancellationToken = default)
     {
         await updateScheduleCommandHandler.HandleAsync(command, cancellationToken);
-        await commandExecutor.ExecuteAsync(new RemoveScheduleFromJanitorCommand(command.ScheduleId), cancellationToken);
+        // Replaces the existing task without waiting for it, so we don't wait while our transaction holds the write lock.
         await commandExecutor.ExecuteAsync(new AddScheduleToJanitorCommand(command.ScheduleId, command.Name, command.CronExpression), cancellationToken);
     }
 }

@@ -1,3 +1,4 @@
+using HeatKeeper.Server.Jobs;
 using HeatKeeper.Server.Schedules.Api;
 using Janitor;
 
@@ -17,8 +18,8 @@ public class AddScheduleToJanitor(IJanitor janitor) : ICommandHandler<AddSchedul
         {
             builder
                 .WithName($"{Prefix}_{command.ScheduleId}")
-                .WithSchedule(new CronSchedule(command.CronExpression))
-                .WithStateHandler(async (TaskState state) => { })
+                .WithCategory(JobCategories.Schedules)
+                .WithCronSchedule(command.CronExpression)
                 .WithScheduledTask(async (ICommandExecutor commandExecutor, CancellationToken ct) =>
                 {
                     await commandExecutor.ExecuteAsync(new SetActiveScheduleCommand(command.ScheduleId), ct);
