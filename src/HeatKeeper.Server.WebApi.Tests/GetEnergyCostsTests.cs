@@ -19,7 +19,8 @@ public class GetEnergyCostsTests : TestBase
     [Fact]
     public async Task ShouldReturnHourlyResolutionForToday()
     {
-        var now = DateTime.UtcNow;
+        Factory.UseFakeTimeProvider(TestData.Clock.Today);
+        var now = TestData.Clock.Today;
         var ctx = await SetupSensorWithEnergyCosts(baseHour: new DateTime(now.Year, now.Month, now.Day, Math.Max(0, now.Hour - 3), 0, 0, DateTimeKind.Utc));
 
         var result = await ctx.Client.GetEnergyCosts(ctx.LocationId, TimePeriod.Today, ctx.Token);
@@ -60,7 +61,8 @@ public class GetEnergyCostsTests : TestBase
     [Fact]
     public async Task ShouldReturnDailyResolutionForThisMonth()
     {
-        var now = DateTime.UtcNow;
+        Factory.UseFakeTimeProvider(TestData.Clock.Today);
+        var now = TestData.Clock.Today;
         var baseHour = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
         var ctx = await SetupSensorWithEnergyCosts(baseHour: baseHour);
 
@@ -75,7 +77,8 @@ public class GetEnergyCostsTests : TestBase
     [Fact]
     public async Task ShouldReturnDailyResolutionForThisWeek()
     {
-        var now = DateTime.UtcNow;
+        Factory.UseFakeTimeProvider(TestData.Clock.Today);
+        var now = TestData.Clock.Today;
         var mondayThisWeek = now.Date.AddDays(-(((int)now.DayOfWeek + 6) % 7));
         var withinThisWeek = new DateTime(mondayThisWeek.Year, mondayThisWeek.Month, mondayThisWeek.Day, 10, 0, 0, DateTimeKind.Utc);
         var ctx = await SetupSensorWithEnergyCosts(baseHour: withinThisWeek);
@@ -107,7 +110,8 @@ public class GetEnergyCostsTests : TestBase
     [Fact]
     public async Task ShouldReturnMonthlyResolutionForThisYear()
     {
-        var now = DateTime.UtcNow;
+        Factory.UseFakeTimeProvider(TestData.Clock.Today);
+        var now = TestData.Clock.Today;
         var withinThisYear = new DateTime(now.Year, 1, 15, 10, 0, 0, DateTimeKind.Utc);
         var ctx = await SetupSensorWithEnergyCosts(baseHour: withinThisYear);
 

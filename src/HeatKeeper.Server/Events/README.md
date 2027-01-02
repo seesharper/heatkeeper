@@ -74,54 +74,78 @@ var sensorName = payload.SensorName;   // string?
 
 ### 4. Configure Triggers
 
-Triggers work seamlessly with domain events using reflection-based property access. The event type matches the [DomainEvent] attribute name:
+Triggers work with domain events using reflection-based property access. A trigger matches on the event ID from the `[DomainEvent]` attribute, and its optional condition is a tree of `Condition` and `LogicalCondition` nodes:
 
 ```csharp
 var trigger = new TriggerDefinition(
     Name: "Turn heaters off when too warm",
     EventId: 1, // Event ID from [DomainEvent] attribute (TemperatureReadingPayload)
-    Conditions: new List<Condition>
-    {
-        new(
-            PropertyName: "Temperature",                    // Property name from payload (case-insensitive)
+    Condition: new LogicalCondition(
+        new Condition(
+            PropertyName: "Temperature",             // Property name from payload (case-insensitive)
             Operator: ComparisonOperator.GreaterThan,
-            Value: "19.5")                                  // Literal threshold value
-    },
+            Value: "19.5"),                          // Literal threshold value
+        LogicalOperator.And,
+        new Condition("ZoneId", ComparisonOperator.Equals, "1")),
     Actions: new List<ActionBinding>
     {
         new(
-            ActionId: 2,                      // Action ID from [Action] attribute
+            ActionId: 2,                             // Action ID from [Action] attribute
             ParameterMap: new Dictionary<string, string>
             {
-                ["ZoneId"] = "1",                 // Literal zone id
-                ["Reason"] = "Temperature too high" // Literal string
+                ["ZoneId"] = "{{ZoneId}}",           // Resolved from the event payload
+                ["Reason"] = "Temperature too high"  // Literal string
             })
     }
 );
 ```
 
+### 5. Define Actions
+
+An action is a regular command marked with `[Action]` and handled by an `ICommandHandler<T>`. The command's properties are the action's parameters. `ActionRegistrar` discovers these at startup, and `TriggerEngine` builds the command from the trigger's parameter map and executes it via `ICommandExecutor`.
+
+```csharp
+[Action(4, "Enable Heater", "Enables a specific heater")]
+[RequireBackgroundRole]
+public record EnableHeaterCommand(
+    [property: Description("The ID of the heater to enable"), Required] long HeaterId);
+
+public sealed class EnableHeaterCommandHandler(ICommandExecutor commandExecutor)
+    : ICommandHandler<EnableHeaterCommand>
+{
+    public async Task HandleAsync(EnableHeaterCommand command, CancellationToken cancellationToken = default)
+        => await commandExecutor.ExecuteAsync(new Heaters.EnableHeaterCommand(command.HeaterId), cancellationToken);
+}
+```
+
 ## 🔧 Project Structure
 
 ```
-eventbus/
-├── Program.cs                   # Entry point
-├── Demo.cs                      # Demo application
-├── DomainEvent.cs               # Core event types
-├── EventBus.cs                  # Event bus implementation
-├── TriggerEngine.cs             # Trigger processing engine
-├── TriggerDefinition.cs         # Trigger model
-├── Condition.cs                 # Condition model
-├── ActionBinding.cs             # Action binding model
-├── ComparisonOperator.cs        # Comparison operators
-├── IAction.cs                   # Action interface
-├── ActionCatalog.cs             # Action registry
-├── ActionParameter.cs           # Action parameter metadata
-├── TriggerStore.cs              # JSON persistence
-├── EventPayloads.cs             # Sample payload types
-├── TurnHeatersOffAction.cs      # Sample action
-├── SendNotificationAction.cs    # Sample action
-├── TypeSafetyExample.cs         # Usage examples
-└── EvolutionExample.cs          # Before/after comparison
+Events/
+├── Api/                             # Web API endpoints for triggers, events and actions
+├── DomainEvent.cs                   # EventEnvelope and core event types
+├── DomainEventAttribute.cs          # [DomainEvent] attribute
+├── EventPayloads.cs                 # Domain event payload types
+├── EventBus.cs / IEventBus.cs       # Channel-based event bus
+├── EventCatalog.cs / IEventCatalog.cs  # Event type metadata
+├── TriggerEngine.cs                 # Evaluates triggers and executes actions
+├── TriggerDefinition.cs             # Trigger model
+├── ConditionGroup.cs                # Condition / LogicalCondition models
+├── ComparisonOperator.cs            # Comparison operators
+├── ActionBinding.cs                 # Binds a trigger to an action with a parameter map
+├── PropertyResolver.cs              # Resolves {{propertyName}} placeholders
+├── EnumFromStringConverter.cs       # Enum binding for string parameters
+├── TriggerStore.cs                  # JSON (de)serialization of triggers
+├── AddAllTriggersToTriggerEngine.cs # Loads stored triggers into the engine
+├── GetAllEventTriggers.cs           # Query for stored triggers
+├── ActionAttribute.cs               # [Action] attribute
+├── LookupAttribute.cs               # [Lookup] attribute for parameter value sources
+├── ActionRegistrar.cs               # Discovers [Action] commands at startup
+├── ActionCatalog.cs                 # Action registry
+├── ActionDetails.cs / ActionDetailsBuilder.cs / ActionParameter.cs  # Action metadata
+├── CommandExecutorExtensions.cs     # Executes action commands by runtime type
+├── *Action.cs                       # Action commands and handlers
+└── TestActions.cs                   # Test-only actions (negative IDs)
 ```
 
 ## 🚀 Getting Started
@@ -141,6 +165,6 @@ eventbus/
 
 3. **Configure triggers** to react to events automatically
 
-4. **Implement actions** for business logic execution
+4. **Implement actions** as `[Action]` commands with an `ICommandHandler<T>` (see "Define Actions" above)
 
 The system provides a clean, type-safe foundation for event-driven architectures with minimal boilerplate!

@@ -2,11 +2,10 @@
 
 using System.Collections.Immutable;
 using System.Collections.ObjectModel;
-using System.ComponentModel;
 using System.Globalization;
 using System.Reflection;
 using System.Text.Json;
-using Microsoft.Extensions.DependencyInjection;
+using System.Text.Json.Serialization;
 
 namespace HeatKeeper.Server.Events;
 
@@ -21,6 +20,13 @@ namespace HeatKeeper.Server.Events;
 /// <param name="commandExecutor">The command executor for executing action commands</param>
 public sealed class TriggerEngine(IEventBus bus, ActionCatalog catalog, ICommandExecutor commandExecutor)
 {
+    private static readonly JsonSerializerOptions CommandDeserializationOptions = new()
+    {
+        PropertyNameCaseInsensitive = true,
+        NumberHandling = JsonNumberHandling.AllowReadingFromString,
+        Converters = { new EnumFromStringConverter() }
+    };
+
     private ImmutableList<TriggerDefinition> _triggers = ImmutableList<TriggerDefinition>.Empty;
 
     /// <summary>
@@ -81,12 +87,7 @@ public sealed class TriggerEngine(IEventBus bus, ActionCatalog catalog, ICommand
             {
                 foreach (var binding in trig.Actions)
                 {
-                    ActionDetails actionDetails;
-                    try
-                    {
-                        actionDetails = catalog.GetActionDetails(binding.ActionId);
-                    }
-                    catch (InvalidOperationException)
+                    if (!catalog.TryGetActionDetails(binding.ActionId, out var actionDetails))
                     {
                         Console.WriteLine($"[WARN] Unknown action ID '{binding.ActionId}' in trigger '{trig.Name}'.");
                         continue;
@@ -98,7 +99,6 @@ public sealed class TriggerEngine(IEventBus bus, ActionCatalog catalog, ICommand
                     {
                         // Create the command from the resolved parameters
                         var command = CreateCommandFromParameters(actionDetails, resolved);
-                        //await commandExecutor.ExecuteAsync((dynamic)command, ct);
                         await commandExecutor.ExecuteDynamicScopedAsync(command, ct);
                     }
                     catch (Exception ex)
@@ -222,29 +222,13 @@ public sealed class TriggerEngine(IEventBus bus, ActionCatalog catalog, ICommand
     /// <returns>A command instance ready to be executed</returns>
     public static object CreateCommandFromParameters(ActionDetails actionDetails, IReadOnlyDictionary<string, object?> parameters)
     {
-        // Find the command type by looking for a type with the [Action] attribute matching the action ID
-        var assembly = typeof(TriggerEngine).Assembly;
-        var commandType = assembly.GetTypes()
-            .FirstOrDefault(t => t.GetCustomAttribute<ActionAttribute>()?.Id == actionDetails.Id);
-
-        if (commandType == null)
-        {
-            throw new InvalidOperationException($"Could not find command type for action ID {actionDetails.Id}");
-        }
+        var commandType = actionDetails.CommandType
+            ?? throw new InvalidOperationException($"Action '{actionDetails.Name}' (ID {actionDetails.Id}) has no command type. Build ActionDetails with {nameof(ActionDetailsBuilder)}.");
 
         // Serialize to JSON and deserialize to the command type
         // This handles property name mapping and type conversion
-        var json = JsonSerializer.Serialize(parameters, new JsonSerializerOptions
-        {
-            PropertyNameCaseInsensitive = true
-        });
-
-        var result = JsonSerializer.Deserialize(json, commandType, new JsonSerializerOptions
-        {
-            PropertyNameCaseInsensitive = true,
-            NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.AllowReadingFromString,
-            Converters = { new EnumFromStringConverter() }
-        });
+        var json = JsonSerializer.Serialize(parameters);
+        var result = JsonSerializer.Deserialize(json, commandType, CommandDeserializationOptions);
 
         if (result == null)
         {

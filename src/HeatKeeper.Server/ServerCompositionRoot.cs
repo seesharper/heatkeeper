@@ -66,8 +66,6 @@ public class ServerCompositionRoot : ICompositionRoot
 
     public void Compose(IServiceRegistry serviceRegistry)
     {
-        var catalog = CreateActionCatalog();
-
         serviceRegistry.RegisterCommandHandlers()
             .RegisterQueryHandlers()
             .RegisterValidators()
@@ -87,12 +85,11 @@ public class ServerCompositionRoot : ICompositionRoot
             // .RegisterSingleton<HttpClient>()
             .RegisterSingleton<IEventBus, EventBus>()
             .RegisterSingleton<IEventCatalog, EventCatalog>()
-            .RegisterInstance(catalog)
             .RegisterSingleton<TriggerEngine>()
             .RegisterSingleton<ISmartMeterReadingsCache, SmartMeterReadingsCache>()
             .RegisterSingleton(typeof(ICacheInvalidator<>), typeof(CacheInvalidator<>))
-            // Discover and register actions automatically
-            .RegisterActions(catalog, typeof(ServerCompositionRoot).Assembly)
+            // Discover [Action] commands and register the ActionCatalog
+            .RegisterActions(typeof(ServerCompositionRoot).Assembly)
 
             .Decorate<ICommandHandler<CreateLocationCommand>, ValidateCreateLocation>()
             .Decorate<ICommandHandler<UpdateLocationCommand>, ValidateUpdateLocation>()
@@ -145,13 +142,7 @@ public class ServerCompositionRoot : ICompositionRoot
             .Decorate<IQueryHandler<ReadSmartMeterReadingsQuery, SmartMeterReadings>, CachedSmartMeterReadingsDecorator>();
     }
 
-    // Auth - Validate - When - Transaction 
-
-    private static ActionCatalog CreateActionCatalog()
-    {
-        // Actions will be discovered and registered automatically by RegisterActions
-        return new ActionCatalog();
-    }
+    // Auth - Validate - When - Transaction
 
     private static IManagedMqttClient CreateManagedMqttClient(IConfiguration configuration)
     {

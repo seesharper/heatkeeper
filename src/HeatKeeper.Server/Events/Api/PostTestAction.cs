@@ -1,5 +1,3 @@
-using Microsoft.Extensions.DependencyInjection;
-
 namespace HeatKeeper.Server.Events.Api;
 
 [RequireUserRole]
@@ -15,7 +13,8 @@ public class PostTestAction(ActionCatalog catalog, ICommandExecutor commandExecu
         // Create the command instance from the parameter map
         var actionCommand = TriggerEngine.CreateCommandFromParameters(actionDetails, command.ParameterMap);
 
-        // Execute the command
+        // Execute in the current request scope as the calling user. TriggerEngine uses
+        // ExecuteDynamicScopedAsync instead because it runs outside any request scope.
         await commandExecutor.ExecuteAsync((dynamic)actionCommand, cancellationToken);
     }
 }
