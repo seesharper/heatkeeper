@@ -4,46 +4,37 @@ using LightInject;
 namespace HeatKeeper.Server.Events;
 
 /// <summary>
-/// Service for registering action commands in the DI container.
+/// Registers the <see cref="ActionCatalog"/> in the DI container.
 /// </summary>
 public static class ActionRegistrar
 {
     /// <summary>
-    /// Discovers all command types with [Action] attribute, builds ActionDetails for each using reflection,
-    /// registers them in the catalog, and registers their handlers in the DI container.
+    /// Discovers all command types with the [Action] attribute, builds <see cref="ActionDetails"/> for each using reflection,
+    /// and registers the resulting <see cref="ActionCatalog"/> as a singleton instance in the DI container.
+    /// The action command handlers themselves are registered like any other command handler.
     /// </summary>
     /// <param name="serviceRegistry">The LightInject service registry</param>
-    /// <param name="catalog">The action catalog to populate</param>
     /// <param name="assemblies">Assemblies to search for action command types</param>
     public static IServiceRegistry RegisterActions(
         this IServiceRegistry serviceRegistry,
-        ActionCatalog catalog,
         params Assembly[] assemblies)
     {
-        var allTypes = assemblies.SelectMany(a => a.GetTypes()).ToList();
+        var catalog = new ActionCatalog();
 
-        // Find all types with [Action] attribute (commands)
-        var commandTypes = allTypes.Where(t =>
-            t.GetCustomAttribute<ActionAttribute>() != null).ToList();
+        var commandTypes = assemblies
+            .SelectMany(a => a.GetTypes())
+            .Where(t => t.GetCustomAttribute<ActionAttribute>() != null);
 
         foreach (var commandType in commandTypes)
         {
-            try
-            {
-                // Build ActionDetails from the command type using reflection
-                var actionDetails = ActionDetailsBuilder.BuildFrom(commandType);
+            // Throws on duplicate action IDs so that misconfiguration fails at startup
+            // rather than triggers silently executing the wrong action.
+            var actionDetails = ActionDetailsBuilder.BuildFrom(commandType);
+            catalog.Register(actionDetails);
 
-                // Register in catalog
-                catalog.Register(actionDetails);
-
-                Console.WriteLine($"[SETUP] Registered action '{actionDetails.Name}' (ID: {actionDetails.Id}) -> {commandType.Name}");
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"[WARN] Could not register action command type '{commandType.Name}': {ex.Message}");
-            }
+            Console.WriteLine($"[SETUP] Registered action '{actionDetails.Name}' (ID: {actionDetails.Id}) -> {commandType.Name}");
         }
 
-        return serviceRegistry;
+        return serviceRegistry.RegisterInstance(catalog);
     }
 }

@@ -40,7 +40,8 @@ public static class ActionDetailsBuilder
             Name = name,
             DisplayName = actionAttr.Name,
             Description = actionAttr.Description,
-            ParameterSchema = parameterSchema
+            ParameterSchema = parameterSchema,
+            CommandType = commandType
         };
     }
 

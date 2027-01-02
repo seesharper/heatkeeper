@@ -29,4 +29,10 @@ public sealed class ActionDetails
     /// Schema describing the parameters this action accepts.
     /// </summary>
     public required IReadOnlyList<ActionParameter> ParameterSchema { get; init; }
+
+    /// <summary>
+    /// The command type that is executed when this action runs.
+    /// Internal so that it is not serialized or exposed in the API contract.
+    /// </summary>
+    internal Type CommandType { get; init; }
 }

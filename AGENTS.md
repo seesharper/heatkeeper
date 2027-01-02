@@ -183,7 +183,9 @@ ALTER TABLE Heaters ADD COLUMN Enabled INTEGER NOT NULL DEFAULT 1;
 
 ### 4. Event Actions
 
-Event-driven actions for automation and triggers.
+Event-driven actions for automation and triggers. An action is a regular command marked with the `[Action]` attribute, handled by an ordinary `ICommandHandler<T>`. The command's properties are the action's parameters.
+
+When a trigger fires, `TriggerEngine` looks up the action in `ActionCatalog` by ID, deserializes the trigger's parameter map into the command type, and executes it in its own scope via `ICommandExecutor`. `ActionRegistrar` discovers all `[Action]` types at startup and builds the parameter schema from the command's properties (`[Description]`, `[Required]`, `[Lookup]`).
 
 **Location:** `/src/HeatKeeper.Server/Events/`
 
@@ -191,34 +193,42 @@ Event-driven actions for automation and triggers.
 ```csharp
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
+using HeatKeeper.Server.Authorization;
 
 namespace HeatKeeper.Server.Events;
 
-public record [Name]ActionParameters(
+[Action([UniqueId], "[Display Name]", "[Description]")]
+[RequireBackgroundRole]
+public record [Name]Command(
     [property: Description("Description"), Required] Type ParameterName);
 
-[Action([UniqueId], "[Display Name]", "[Description]")]
-public sealed class [Name]Action(ICommandExecutor commandExecutor) 
-    : IAction<[Name]ActionParameters>
+public sealed class [Name]CommandHandler(ICommandExecutor commandExecutor)
+    : ICommandHandler<[Name]Command>
 {
-    public async Task ExecuteAsync([Name]ActionParameters parameters, CancellationToken cancellationToken = default)
-        => await commandExecutor.ExecuteAsync(new [Command](parameters.ParameterName), cancellationToken);
+    public async Task HandleAsync([Name]Command command, CancellationToken cancellationToken = default)
+        => await commandExecutor.ExecuteAsync(new [DomainCommand](command.ParameterName), cancellationToken);
 }
 ```
 
 **Example:**
 ```csharp
-public record EnableHeaterActionParameters(
+[Action(4, "Enable Heater", "Enables a specific heater")]
+[RequireBackgroundRole]
+public record EnableHeaterCommand(
     [property: Description("The ID of the heater to enable"), Required] long HeaterId);
 
-[Action(4, "Enable Heater", "Enables a specific heater")]
-public sealed class EnableHeaterAction(ICommandExecutor commandExecutor) 
-    : IAction<EnableHeaterActionParameters>
+public sealed class EnableHeaterCommandHandler(ICommandExecutor commandExecutor)
+    : ICommandHandler<EnableHeaterCommand>
 {
-    public async Task ExecuteAsync(EnableHeaterActionParameters parameters, CancellationToken cancellationToken = default)
-        => await commandExecutor.ExecuteAsync(new EnableHeaterCommand(parameters.HeaterId), cancellationToken);
+    public async Task HandleAsync(EnableHeaterCommand command, CancellationToken cancellationToken = default)
+        => await commandExecutor.ExecuteAsync(new Heaters.EnableHeaterCommand(command.HeaterId), cancellationToken);
 }
 ```
+
+**Notes:**
+- Action IDs must be unique. Test-only actions in `TestActions.cs` use negative IDs.
+- Use `[Lookup("api/...")]` on a property to tell the UI where to fetch selectable values (e.g. `[Lookup("api/zones")]`).
+- Parameters can be plain record properties or `init` properties on a class; both work with the JSON-based parameter binding.
 
 ## File Organization
 
@@ -304,10 +314,10 @@ public async Task<ResultType> HandleAsync(Query query, CancellationToken cancell
 
 ### Parameter Attributes
 
-For action parameters, use property attributes:
+For action command parameters, use property attributes:
 
 ```csharp
-public record Parameters(
+public record [Name]Command(
     [property: Description("Description"), Required] Type Name);
 ```
 
@@ -337,11 +347,11 @@ Test files follow the pattern `[Domain]Tests.cs` and use xUnit framework.
 
 ### Adding a New Event Action
 
-1. **Create action class** in `/src/HeatKeeper.Server/Events/[Name]Action.cs`
-2. **Define parameters record** with appropriate attributes
-3. **Apply `[Action]` attribute** with unique ID, name, and description
-4. **Inject `ICommandExecutor`** if executing commands
-5. **Build and test** the action
+1. **Create the action file** in `/src/HeatKeeper.Server/Events/[Name]Action.cs`
+2. **Define the command** whose properties are the action parameters, with `[Description]`, `[Required]` and `[Lookup]` as appropriate
+3. **Apply `[Action]`** with a unique ID, display name and description, plus `[RequireBackgroundRole]`
+4. **Implement `ICommandHandler<[Name]Command>`**, injecting `ICommandExecutor` to delegate to domain commands
+5. **Build and test** the action (no manual registration needed; `ActionRegistrar` discovers it)
 
 ## Important Notes
 
